@@ -126,7 +126,7 @@ try {
     assert.equal(r.widths[0], 159);
     assert.equal(r.widths[1], 159);
     assert.ok(r.plain[0].startsWith("   "));
-    assert.ok(r.plain[0].endsWith("● IDLE │ Orch Neon(High)→Hydrogen(Med) │ auto"));
+    assert.ok(r.plain[0].endsWith("● READY │ Orch Neon(High)→Hydrogen(Med) │ auto"));
     assert.ok(r.plain[1].startsWith(" antigravity-cli │ Agy CLI Statusline Optimization"));
     assert.ok(
       r.plain[1].endsWith(
@@ -224,7 +224,7 @@ try {
       },
       s
     );
-    assert.ok(r.plain[0].includes("◉ THINK │ Orch Carbon(XHigh)→Hydrogen(Low)"));
+    assert.ok(r.plain[0].includes("◆ THINK │ Orch Carbon(XHigh)→Hydrogen(Low)"));
   }
 
   // 5. Same-model planner & executor
@@ -308,7 +308,42 @@ try {
     assert.ok(r.plain[1].startsWith(" project │ New chat"));
   }
 
-  console.log(`PASS: all 9 test cases passed under ${path.basename(process.execPath)} (${process.version})`);
+  // 10. Full agent_state mapping and unknown fallback
+  {
+    const cases = [
+      ["idle", "● READY"],
+      ["working", "◉ WORK"],
+      ["running", "◉ WORK"],
+      ["tool_use", "▸ TOOL"],
+      ["reviewing", "◈ REVIEW"],
+      ["thinking", "◆ THINK"],
+      ["error", "✖ ERR"],
+      ["initializing", "… INIT"],
+      ["authenticating", "… AUTH"],
+      ["custom_state", "● CUSTOM_STATE"],
+    ];
+    for (const [state, expected] of cases) {
+      const r = run(
+        {
+          terminal_width: 120,
+          agent_state: state,
+          model: { display_name: "Gemini 4 Neon" },
+          workspace: { current_dir: "/Users/demo/project" },
+          conversation_title: "State Check",
+          context_window: { used_percentage: 0 },
+          quota: {},
+        },
+        defaultSettings
+      );
+      assert.equal(r.widths[0], 119, `line1 width mismatch for state=${state}`);
+      assert.ok(
+        r.plain[0].includes(`${expected} │`),
+        `expected "${expected}" for state="${state}", got: ${r.plain[0]}`
+      );
+    }
+  }
+
+  console.log(`PASS: all 10 test cases passed under ${path.basename(process.execPath)} (${process.version})`);
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

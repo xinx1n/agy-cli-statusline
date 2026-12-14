@@ -107,21 +107,26 @@ function readSettings() {
   }
 }
 
+const STATE_MAP = {
+  idle: boldFg(114, "● READY"),
+  working: boldFg(81, "◉ WORK"),
+  running: boldFg(81, "◉ WORK"),
+  tool_use: boldFg(177, "▸ TOOL"),
+  reviewing: boldFg(221, "◈ REVIEW"),
+  thinking: boldFg(221, "◆ THINK"),
+  error: boldFg(203, "✖ ERR"),
+  initializing: dim("… INIT"),
+  authenticating: dim("… AUTH"),
+};
+
 function formatState(payload) {
   if (payload.tool_confirmation_pending === true) {
     return boldFg(214, "▲ CONFIRM");
   }
   const state = String(payload.agent_state || "idle").toLowerCase();
-  if (state === "idle") {
-    return `${fg(67, "●")} ${fg(245, "IDLE")}`;
-  }
-  if (state === "thinking") {
-    return boldFg(141, "◉ THINK");
-  }
-  if (state === "working" || state === "running" || state === "tool_use") {
-    return boldFg(81, "◉ WORK");
-  }
-  return boldFg(75, `● ${state.toUpperCase()}`);
+  return Object.hasOwn(STATE_MAP, state)
+    ? STATE_MAP[state]
+    : boldFg(75, `● ${state.toUpperCase()}`);
 }
 
 function normalizeEffort(effort, compact) {
