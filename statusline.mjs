@@ -108,15 +108,15 @@ function readSettings() {
 }
 
 const STATE_MAP = {
-  idle: boldFg(114, "● READY"),
+  idle: `${fg(114, "●")} ${fg(248, "READY")}`,
   working: boldFg(81, "◉ WORK"),
   running: boldFg(81, "◉ WORK"),
   tool_use: boldFg(177, "▸ TOOL"),
   reviewing: boldFg(221, "◈ REVIEW"),
-  thinking: boldFg(221, "◆ THINK"),
-  error: boldFg(203, "✖ ERR"),
-  initializing: dim("… INIT"),
-  authenticating: dim("… AUTH"),
+  thinking: boldFg(141, "◆ THINK"),
+  error: boldFg(203, "× ERR"),
+  initializing: dim("○ INIT"),
+  authenticating: dim("○ AUTH"),
 };
 
 function formatState(payload) {

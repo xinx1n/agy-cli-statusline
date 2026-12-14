@@ -317,9 +317,9 @@ try {
       ["tool_use", "▸ TOOL"],
       ["reviewing", "◈ REVIEW"],
       ["thinking", "◆ THINK"],
-      ["error", "✖ ERR"],
-      ["initializing", "… INIT"],
-      ["authenticating", "… AUTH"],
+      ["error", "× ERR"],
+      ["initializing", "○ INIT"],
+      ["authenticating", "○ AUTH"],
       ["custom_state", "● CUSTOM_STATE"],
     ];
     for (const [state, expected] of cases) {
