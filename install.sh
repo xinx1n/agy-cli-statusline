@@ -114,6 +114,14 @@ if (mode === "install") {
 }
 
 fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+if (fs.existsSync(settingsPath)) {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const backupPath = `${settingsPath}.agy-cli-statusline.${stamp}.bak`;
+  fs.copyFileSync(settingsPath, backupPath);
+  console.log(`Backed up existing settings to ${backupPath}`);
+}
 fs.writeFileSync(settingsPath, JSON.stringify(obj, null, 2) + "\n", "utf8");
 ' "$SETTINGS_FILE" "$mode" "$cmd_value"
 }

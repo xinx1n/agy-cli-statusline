@@ -38,6 +38,12 @@ function Write-SettingsObject {
     if (-not (Test-Path -LiteralPath $parent)) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
+    if (Test-Path -LiteralPath $Path) {
+        $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+        $backupPath = "$Path.agy-cli-statusline.$stamp.bak"
+        Copy-Item -LiteralPath $Path -Destination $backupPath -Force
+        Write-Host "Backed up existing settings to $backupPath"
+    }
     $json = $Object | ConvertTo-Json -Depth 20
     [System.IO.File]::WriteAllText($Path, $json + "`n", $Utf8NoBom)
 }
@@ -82,11 +88,8 @@ if ($LocalScript -and (Test-Path -LiteralPath $LocalScript)) {
     throw "Local statusline.mjs not found and -RawBase / AGY_STATUSLINE_RAW_BASE is not set."
 }
 
-$CommandStr = if ($IsCustomDir) {
-    "$RuntimeName `"$TargetScript`""
-} else {
-    "$RuntimeName %USERPROFILE%\.gemini\antigravity-cli\statusline.mjs"
-}
+$TargetArg = if ($TargetScript -match '\s') { "`"$TargetScript`"" } else { $TargetScript }
+$CommandStr = "$RuntimeName $TargetArg"
 
 $settings = Read-SettingsObject -Path $SettingsFile
 $statusLineObj = [PSCustomObject]@{
