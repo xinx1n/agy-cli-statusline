@@ -4,10 +4,7 @@ A clean, cross-platform custom status line for [Antigravity CLI (`agy`)](https:/
 
 ## Preview
 
-```text
-                                                                                                                  ● IDLE │ Orch Neon(High)→Hydrogen(Med) │ auto
- antigravity-cli │ Agy CLI Statusline Optimization                                                         ctx ▰▱▱▱▱ 29.6% │ 5h 82% ↻14:15 / 7d 7% ↻12/16 11:22
-```
+![agy-cli-statusline preview](assets/preview.png)
 
 ## Features
 
@@ -24,6 +21,8 @@ A clean, cross-platform custom status line for [Antigravity CLI (`agy`)](https:/
 
 ```text
 agy-cli-statusline/
+├── assets/
+│   └── preview.png
 ├── statusline.mjs   # Cross-platform renderer (core logic)
 ├── statusline.sh    # macOS / Linux wrapper (auto-detects bun / node)
 ├── install.sh       # macOS / Linux installer, symlink, and uninstaller
