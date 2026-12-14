@@ -60,7 +60,9 @@ function fmtLocal(ts, nowMs) {
   ) {
     return `${hh}:${mm}`;
   }
-  return `${dt.getMonth() + 1}/${dt.getDate()} ${hh}:${mm}`;
+  const mo = String(dt.getMonth() + 1).padStart(2, "0");
+  const da = String(dt.getDate()).padStart(2, "0");
+  return `${mo}-${da} ${hh}:${mm}`;
 }
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-cli-statusline-test-"));
@@ -106,7 +108,15 @@ try {
         model: { display_name: "Orchestrator (Neon)" },
         workspace: { current_dir: "/Users/demo/.gemini/antigravity-cli" },
         conversation_title: "Agy CLI Statusline Optimization",
-        context_window: { used_percentage: 29.6 },
+        context_window: {
+          used_percentage: 29.6,
+          context_window_size: 1000000,
+          current_usage: {
+            input_tokens: 14000,
+            cache_read_input_tokens: 86000,
+            cache_creation_input_tokens: 0,
+          },
+        },
         quota: {
           "gemini-5h": {
             remaining_fraction: 0.82,
@@ -126,13 +136,14 @@ try {
     assert.equal(r.widths[0], 159);
     assert.equal(r.widths[1], 159);
     assert.ok(r.plain[0].startsWith("   "));
-    assert.ok(r.plain[0].endsWith("● READY │ Orch Neon(High)→Hydrogen(Med) │ auto"));
+    assert.ok(r.plain[0].endsWith("● READY │ Orch Neon(High)→Hydrogen(Med) │ cache 86% │ auto"));
     assert.ok(r.plain[1].startsWith(" antigravity-cli │ Agy CLI Statusline Optimization"));
     assert.ok(
       r.plain[1].endsWith(
-        `ctx ▰▱▱▱▱ 29.6% │ 5h 82% ↻ ${expectedSameDay} / 7d 7% ↻ ${expectedCrossDay}`
+        `ctx ▰▱▱▱▱ 29.6% 296k/1M │ 5h 82% ↻ ${expectedSameDay} / 7d 7% ↻ ${expectedCrossDay}`
       )
     );
+    assert.ok(r.raw[0].includes("\x1b[38;5;114m86%\x1b[0m"));
     assert.ok(r.raw[1].includes("\x1b[1;38;5;203m7%\x1b[0m"));
   }
 
@@ -343,7 +354,59 @@ try {
     }
   }
 
-  console.log(`PASS: all 10 test cases passed under ${path.basename(process.execPath)} (${process.version})`);
+  // 11. Context window token formatting and cache hit rate thresholds
+  {
+    const base = {
+      terminal_width: 140,
+      agent_state: "idle",
+      model: { display_name: "Gemini 4 Neon" },
+      workspace: { current_dir: "/Users/demo/project" },
+      conversation_title: "Tokens & Cache",
+      quota: {},
+    };
+    const r1m = run(
+      {
+        ...base,
+        context_window: {
+          used_percentage: 50,
+          context_window_size: 1048576,
+          current_usage: { input_tokens: 1000, cache_read_input_tokens: 0 },
+        },
+      },
+      defaultSettings
+    );
+    assert.ok(r1m.plain[1].includes("524k/1M"));
+    assert.ok(!r1m.plain[0].includes("cache"));
+
+    const r200k = run(
+      {
+        ...base,
+        context_window: {
+          used_percentage: 25,
+          context_window_size: 200000,
+          current_usage: { input_tokens: 800, cache_read_input_tokens: 200 },
+        },
+      },
+      defaultSettings
+    );
+    assert.ok(r200k.plain[1].includes("50k/200k"));
+    assert.ok(r200k.raw[0].includes("\x1b[38;5;214m20%\x1b[0m"));
+
+    const rMid = run(
+      {
+        ...base,
+        context_window: {
+          used_percentage: 10,
+          context_window_size: 1000000,
+          current_usage: { input_tokens: 500, cache_read_input_tokens: 500 },
+        },
+      },
+      defaultSettings
+    );
+    assert.ok(rMid.raw[0].includes("\x1b[38;5;152m50%\x1b[0m"));
+  }
+
+  console.log(`PASS: all 11 test cases passed under ${path.basename(process.execPath)} (${process.version})`);
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

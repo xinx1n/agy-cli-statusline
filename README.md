@@ -25,10 +25,10 @@ irm https://raw.githubusercontent.com/xinx1n/agy-cli-statusline/master/install.p
 ## Features
 
 - **Balanced two-line HUD**:
-  - **Line 1 (right-aligned)**: Agent state (`READY` / `WORK` / `TOOL` / `THINK` / `REVIEW` / `CONFIRM` / `ERR` / `INIT` / `AUTH`), active model & reasoning effort, active subagents (`✦N`), session cost (`$x.xx`, hidden when `$0`), and cycle mode (`auto` / `plan`).
-  - **Line 2 (justified)**: Workspace directory, Git branch & dirty indicator `(main*)`, and dynamically sized conversation title on the left; context usage micro-bar and `5h / 7d` quota with reset timestamps on the right.
+  - **Line 1 (right-aligned)**: Agent state (`READY` / `WORK` / `TOOL` / `THINK` / `REVIEW` / `CONFIRM` / `ERR` / `INIT` / `AUTH`), active model & reasoning effort, prompt cache hit rate (`cache 86%`, shown when cache reads > 0), active subagents (`✦N`), session cost (`$x.xx`, hidden when `$0`), and cycle mode (`auto` / `plan`).
+  - **Line 2 (justified)**: Workspace directory, Git branch & dirty indicator `(main*)`, and dynamically sized conversation title on the left; context usage micro-bar with token occupancy (`296k/1M`) and `5h / 7d` quota with reset timestamps on the right.
 - **Full Orchestrator effort display**: Reads `orchestrator.planner` and `orchestrator.executor` from `settings.json` (plus live `model.effort`) to show the complete Planner → Executor pair (e.g. `Orch Neon(High)→Hydrogen(Med)`).
-- **Absolute local reset times**: Displays `↻ HH:MM` for same-day resets and `↻ M/D HH:MM` for future days (uses `reset_time` with `reset_in_seconds` fallback).
+- **Absolute local reset times**: Displays `↻ HH:MM` for same-day resets and `↻ MM-DD HH:MM` for future days (uses `reset_time` with `reset_in_seconds` fallback).
 - **Semantic 256-color thresholds**: Color-codes context usage (`<50%` green, `50–80%` amber, `≥80%` red) and remaining quota (`<20%` red, `<50%` amber, `≥50%` green).
 - **Zero external dependencies**: [statusline.mjs](statusline.mjs) uses only Node/Bun built-ins, preferring `bun` (~17ms) with automatic fallback to `node`.
 - **Responsive narrow-terminal fallback**: Progressively trims effort labels, mode, progress bar, reset times, Git branch, workspace name, and truncates long titles (including CJK wide characters) to prevent wrapping.

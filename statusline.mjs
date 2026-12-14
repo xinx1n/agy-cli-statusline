@@ -233,7 +233,24 @@ function formatWorkspace(payload, showBranch) {
   return out;
 }
 
-function formatContext(payload, showBar) {
+function formatTokens(n) {
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n === 1_048_576) return "1M";
+  if (n === 2_097_152) return "2M";
+  if (n >= 1_000_000) {
+    const m = n / 1_000_000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (n >= 1_000) {
+    const k = n / 1_000;
+    return k >= 10
+      ? `${Math.round(k)}k`
+      : `${k.toFixed(1).replace(/\.0$/, "")}k`;
+  }
+  return String(Math.round(n));
+}
+
+function formatContext(payload, showBar, showTokens = true) {
   const rawPct = Number(payload.context_window?.used_percentage ?? 0);
   const pct = Number.isFinite(rawPct) ? Math.max(0, rawPct) : 0;
   const colorFn =
@@ -248,7 +265,35 @@ function formatContext(payload, showBar) {
     const filled = Math.max(0, Math.min(5, Math.round(pct / 20)));
     bar = `${colorFn("▰".repeat(filled))}${veryDim("▱".repeat(5 - filled))} `;
   }
-  return `${dim("ctx")} ${bar}${colorFn(`${pct.toFixed(1)}%`)}`;
+  let tokensPart = "";
+  const windowSize = Number(payload.context_window?.context_window_size ?? 0);
+  if (showTokens && Number.isFinite(windowSize) && windowSize > 0) {
+    const usedTokens = Math.round((pct / 100) * windowSize);
+    tokensPart = ` ${dim(`${formatTokens(usedTokens)}/${formatTokens(windowSize)}`)}`;
+  }
+  return `${dim("ctx")} ${bar}${colorFn(`${pct.toFixed(1)}%`)}${tokensPart}`;
+}
+
+function formatCacheHit(payload) {
+  const u = payload.context_window?.current_usage;
+  if (!u || typeof u !== "object") return "";
+  const cacheRead = Number(u.cache_read_input_tokens ?? 0);
+  const cacheCreate = Number(u.cache_creation_input_tokens ?? 0);
+  const input = Number(u.input_tokens ?? 0);
+  if (!Number.isFinite(cacheRead) || cacheRead <= 0) return "";
+  const total =
+    cacheRead +
+    (Number.isFinite(cacheCreate) && cacheCreate > 0 ? cacheCreate : 0) +
+    (Number.isFinite(input) && input > 0 ? input : 0);
+  if (total <= 0) return "";
+  const pct = Math.max(0, Math.min(100, Math.round((cacheRead / total) * 100)));
+  const coloredPct =
+    pct >= 70
+      ? fg(114, `${pct}%`)
+      : pct >= 30
+        ? fg(152, `${pct}%`)
+        : fg(214, `${pct}%`);
+  return `${dim("cache")} ${coloredPct}`;
 }
 
 function getResetTimestamp(bucket, nowMs) {
@@ -282,7 +327,9 @@ function formatResetTime(ts, nowMs) {
   if (sameDay) {
     return `${hh}:${mm}`;
   }
-  return `${dt.getMonth() + 1}/${dt.getDate()} ${hh}:${mm}`;
+  const mo = String(dt.getMonth() + 1).padStart(2, "0");
+  const da = String(dt.getDate()).padStart(2, "0");
+  return `${mo}-${da} ${hh}:${mm}`;
 }
 
 function formatQuota(payload, showReset = true, nowMs = Date.now()) {
@@ -375,9 +422,10 @@ function justifyRow(left, right, width) {
 
 function buildLine1(payload, settings, usableWidth) {
   const tiers = [
-    { compactEffort: false, showMode: true },
-    { compactEffort: true, showMode: true },
-    { compactEffort: true, showMode: false },
+    { compactEffort: false, showCache: true, showMode: true },
+    { compactEffort: true, showCache: true, showMode: true },
+    { compactEffort: true, showCache: false, showMode: true },
+    { compactEffort: true, showCache: false, showMode: false },
   ];
 
   let right = "";
@@ -385,6 +433,7 @@ function buildLine1(payload, settings, usableWidth) {
     right = [
       formatState(payload),
       formatModel(payload, settings, tier.compactEffort),
+      tier.showCache ? formatCacheHit(payload) : "",
       formatSubagents(payload),
       formatCost(payload),
       tier.showMode ? formatMode(payload) : "",
@@ -399,15 +448,16 @@ function buildLine1(payload, settings, usableWidth) {
 
 function buildLine2(payload, usableWidth, nowMs) {
   const tiers = [
-    { showBar: true, showReset: true },
-    { showBar: false, showReset: true },
-    { showBar: false, showReset: false },
+    { showBar: true, showTokens: true, showReset: true },
+    { showBar: true, showTokens: false, showReset: true },
+    { showBar: false, showTokens: false, showReset: true },
+    { showBar: false, showTokens: false, showReset: false },
   ];
 
   let right = "";
   for (const tier of tiers) {
     right = [
-      formatContext(payload, tier.showBar),
+      formatContext(payload, tier.showBar, tier.showTokens),
       formatQuota(payload, tier.showReset, nowMs),
     ]
       .filter(Boolean)
