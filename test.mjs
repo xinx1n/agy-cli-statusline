@@ -130,7 +130,7 @@ try {
     assert.ok(r.plain[1].startsWith(" antigravity-cli │ Agy CLI Statusline Optimization"));
     assert.ok(
       r.plain[1].endsWith(
-        `ctx ▰▱▱▱▱ 29.6% │ 5h 82% ↻${expectedSameDay} / 7d 7% ↻${expectedCrossDay}`
+        `ctx ▰▱▱▱▱ 29.6% │ 5h 82% ↻ ${expectedSameDay} / 7d 7% ↻ ${expectedCrossDay}`
       )
     );
     assert.ok(r.raw[1].includes("\x1b[1;38;5;203m7%\x1b[0m"));
@@ -167,8 +167,8 @@ try {
       r.plain[0].endsWith("◉ WORK │ Orch Neon(High)→Hydrogen(Med) │ ✦2 │ $0.15 │ plan")
     );
     assert.ok(r.plain[1].startsWith(" my-app (main*) │ 重构状态栏布局"));
-    assert.ok(r.plain[1].includes("ctx ▰▰▰▱▱ 55.2% │ 5h 45% ↻"));
-    assert.ok(r.plain[1].includes("/ 7d 65% ↻"));
+    assert.ok(r.plain[1].includes("ctx ▰▰▰▱▱ 55.2% │ 5h 45% ↻ "));
+    assert.ok(r.plain[1].includes("/ 7d 65% ↻ "));
   }
 
   // 3. Narrow 78-col degradation

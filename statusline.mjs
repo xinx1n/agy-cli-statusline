@@ -314,7 +314,7 @@ function formatQuota(payload, showReset = true, nowMs = Date.now()) {
     const rs = showReset
       ? formatResetTime(getResetTimestamp(bucket, nowMs), nowMs)
       : "";
-    return `${dim(label)} ${coloredPct}${rs ? ` ${dim(`↻${rs}`)}` : ""}`;
+    return `${dim(label)} ${coloredPct}${rs ? ` ${dim(`↻ ${rs}`)}` : ""}`;
   };
 
   return `${formatBucket("5h", key5h ? quota[key5h] : null)} ${veryDim("/")} ${formatBucket("7d", keyWk ? quota[keyWk] : null)}`;
