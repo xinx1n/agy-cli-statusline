@@ -396,12 +396,12 @@ function formatCost(payload) {
 }
 
 function formatMode(payload) {
-  const mode = String(payload.cycle_mode || "").trim();
-  if (!mode) return "";
+  const mode = String(payload.cycle_mode || "").trim() || "default";
   const lower = mode.toLowerCase();
   if (lower === "auto") return fg(109, "auto");
   if (lower === "plan") return fg(141, "plan");
   if (lower === "yolo" || lower === "bypass") return fg(214, mode);
+  if (lower === "accept_edits" || lower === "accept-edits") return fg(110, mode);
   return fg(245, mode);
 }
 

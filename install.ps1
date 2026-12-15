@@ -12,6 +12,37 @@ $SettingsFile = Join-Path $AgyDir "settings.json"
 $TargetScript = Join-Path $AgyDir "statusline.mjs"
 $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
+$OkIcon = [string][char]0x2713
+$SkipIcon = [string][char]0x00B7
+$ErrIcon = [string][char]0x2717
+
+function Write-Header {
+    param([string]$Subtitle)
+    Write-Host ""
+    Write-Host -NoNewline "agy-cli-statusline" -ForegroundColor White
+    Write-Host "  $Subtitle" -ForegroundColor DarkGray
+    Write-Host ""
+}
+
+function Write-Ok {
+    param([string]$Label, [string]$Message)
+    Write-Host -NoNewline "  $OkIcon " -ForegroundColor Green
+    Write-Host -NoNewline ("{0,-10}" -f $Label) -ForegroundColor White
+    Write-Host " $Message"
+}
+
+function Write-Skip {
+    param([string]$Label, [string]$Message)
+    Write-Host ("  $SkipIcon {0,-10} {1}" -f $Label, $Message) -ForegroundColor DarkGray
+}
+
+function Write-Err {
+    param([string]$Message)
+    Write-Host -NoNewline "  $ErrIcon " -ForegroundColor Red
+    Write-Host -NoNewline ("{0,-10}" -f "Error") -ForegroundColor White
+    Write-Host " $Message"
+}
+
 function Read-SettingsObject {
     param([string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) {
@@ -42,64 +73,112 @@ function Write-SettingsObject {
         $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
         $backupPath = "$Path.agy-cli-statusline.$stamp.bak"
         Copy-Item -LiteralPath $Path -Destination $backupPath -Force
-        Write-Host "Backed up existing settings to $backupPath"
+        Write-Ok "Backup" $backupPath
     }
     $json = $Object | ConvertTo-Json -Depth 20
     [System.IO.File]::WriteAllText($Path, $json + "`n", $Utf8NoBom)
 }
 
 if ($Uninstall) {
+    Write-Header "uninstaller"
     if (Test-Path -LiteralPath $TargetScript) {
         Remove-Item -LiteralPath $TargetScript -Force
+        Write-Ok "Script" "removed $TargetScript"
+    } else {
+        Write-Skip "Script" "nothing to remove"
     }
+
     if (Test-Path -LiteralPath $SettingsFile) {
         $settings = Read-SettingsObject -Path $SettingsFile
         if ($settings.PSObject.Properties["statusLine"]) {
             $settings.PSObject.Properties.Remove("statusLine")
+            Write-SettingsObject -Path $SettingsFile -Object $settings
+            Write-Ok "Settings" "removed statusLine from $SettingsFile"
+        } else {
+            Write-Skip "Settings" "no statusLine entry (unchanged)"
         }
-        Write-SettingsObject -Path $SettingsFile -Object $settings
+    } else {
+        Write-Skip "Settings" "no settings.json found"
     }
-    Write-Host "Uninstalled agy-cli-statusline from $AgyDir"
+
+    Write-Host ""
+    Write-Host -NoNewline "  Done! " -ForegroundColor Cyan
+    Write-Host "agy CLI will fall back to its built-in status line."
+    Write-Host ""
     exit 0
 }
 
+$RuntimeCmd = $null
 $RuntimeName = $null
-if (Get-Command bun -ErrorAction SilentlyContinue) {
+if ($RuntimeCmd = Get-Command bun -ErrorAction SilentlyContinue) {
     $RuntimeName = "bun"
-} elseif (Get-Command node -ErrorAction SilentlyContinue) {
+} elseif ($RuntimeCmd = Get-Command node -ErrorAction SilentlyContinue) {
     $RuntimeName = "node"
 } else {
-    throw "Neither 'bun' nor 'node' was found in PATH. Please install Bun (recommended) or Node.js first."
+    Write-Err "neither 'bun' nor 'node' was found in PATH. Please install Bun (recommended) or Node.js first."
+    exit 1
 }
+
+$LocalScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot "statusline.mjs" } else { $null }
+$IsLocal = $LocalScript -and (Test-Path -LiteralPath $LocalScript)
+if ($IsLocal) {
+    Write-Header "installer"
+} else {
+    Write-Header "installer (remote)"
+}
+
+Write-Ok "Runtime" "$RuntimeName ($($RuntimeCmd.Source))"
 
 if (-not (Test-Path -LiteralPath $AgyDir)) {
     New-Item -ItemType Directory -Path $AgyDir -Force | Out-Null
 }
 
-$LocalScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot "statusline.mjs" } else { $null }
-if ($LocalScript -and (Test-Path -LiteralPath $LocalScript)) {
+if ($IsLocal) {
     Copy-Item -LiteralPath $LocalScript -Destination $TargetScript -Force
-    Write-Host "Copied statusline.mjs to $TargetScript"
+    Write-Ok "Script" "copied to $TargetScript"
 } elseif (-not [string]::IsNullOrWhiteSpace($RawBase)) {
     $url = $RawBase.TrimEnd("/") + "/statusline.mjs"
     Invoke-WebRequest -Uri $url -OutFile $TargetScript -UseBasicParsing
-    Write-Host "Downloaded statusline.mjs from $url"
+    Write-Ok "Script" "downloaded to $TargetScript"
 } else {
-    throw "Local statusline.mjs not found and -RawBase / AGY_STATUSLINE_RAW_BASE is not set."
+    Write-Err "local statusline.mjs not found and -RawBase / AGY_STATUSLINE_RAW_BASE is not set."
+    exit 1
 }
 
 $TargetArg = if ($TargetScript -match '\s') { "`"$TargetScript`"" } else { $TargetScript }
 $CommandStr = "$RuntimeName $TargetArg"
 
 $settings = Read-SettingsObject -Path $SettingsFile
-$statusLineObj = [PSCustomObject]@{
-    type    = "command"
-    command = $CommandStr
-    enabled = $true
+$existing = $settings.PSObject.Properties["statusLine"]
+$isSame = $false
+if ($existing -and $null -ne $existing.Value) {
+    $cur = $existing.Value
+    $props = @($cur.PSObject.Properties)
+    if (
+        $props.Count -eq 3 -and
+        $cur.PSObject.Properties["type"] -and $cur.type -eq "command" -and
+        $cur.PSObject.Properties["command"] -and $cur.command -eq $CommandStr -and
+        $cur.PSObject.Properties["enabled"] -and $cur.enabled -eq $true
+    ) {
+        $isSame = $true
+    }
 }
-$settings | Add-Member -MemberType NoteProperty -Name "statusLine" -Value $statusLineObj -Force
-Write-SettingsObject -Path $SettingsFile -Object $settings
 
-Write-Host "Updated $SettingsFile (runtime: $RuntimeName)"
-Write-Host "Done! Restart or refresh agy CLI (or run /statusline) to apply."
-Write-Host "Tip: Use Windows Terminal for best UTF-8 and 256-color symbol rendering."
+if ($isSame) {
+    Write-Skip "Settings" "already up to date (no backup needed)"
+} else {
+    $statusLineObj = [PSCustomObject]@{
+        type    = "command"
+        command = $CommandStr
+        enabled = $true
+    }
+    $settings | Add-Member -MemberType NoteProperty -Name "statusLine" -Value $statusLineObj -Force
+    Write-SettingsObject -Path $SettingsFile -Object $settings
+    Write-Ok "Settings" "updated $SettingsFile"
+}
+
+Write-Host ""
+Write-Host -NoNewline "  Done! " -ForegroundColor Cyan
+Write-Host "Run /statusline or start a new turn in agy to refresh."
+Write-Host "  Tip: Windows Terminal is recommended for best UTF-8 & 256-color rendering." -ForegroundColor DarkGray
+Write-Host ""

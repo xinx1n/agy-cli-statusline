@@ -303,7 +303,7 @@ try {
     assert.equal(r.plain.length, 0);
   }
 
-  // 9. Missing conversation_title falls back to "New chat"
+  // 9. Missing conversation_title falls back to "New chat" and omitted cycle_mode falls back to "default"
   {
     const r = run(
       {
@@ -316,6 +316,7 @@ try {
       },
       defaultSettings
     );
+    assert.ok(r.plain[0].endsWith("│ default"), `expected default mode, got: ${r.plain[0]}`);
     assert.ok(r.plain[1].startsWith(" project │ New chat"));
   }
 
